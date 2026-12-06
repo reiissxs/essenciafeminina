@@ -231,6 +231,16 @@
   .ready .vsl-note{font-size:14px;margin:12px 0 0;color:var(--ink-soft)}
   @media(max-width:560px){.ready .vsl-offer{padding:20px 14px}.ready .vsl-offer h3{font-size:22px}.ready .vsl-price{font-size:38px}.ready .vsl-offer .cta{font-size:16px;padding:16px 12px}}
 
+
+  /* Preferências de cookies publicitários (não bloqueiam o questionário). */
+  .cookie-panel{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);width:min(680px,calc(100% - 24px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;z-index:60}
+  .cookie-panel[hidden]{display:none!important}
+  .cookie-panel h2{font-size:20px;margin-bottom:8px}
+  .cookie-panel p{font-size:14px;color:var(--ink-soft);margin-bottom:12px}
+  .cookie-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cookie-actions .cta{font-size:14px;padding:10px;min-height:48px}
+  .cookie-settings{display:block;margin:0 auto 24px;background:none;border:0;color:var(--ink-soft);font-size:13px;text-decoration:underline;min-height:44px}
+  @media(max-width:380px){.cookie-actions{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -326,9 +336,79 @@
 
 <footer>Essência Feminina · Pilates em casa para mulheres a partir dos 40 anos · Método dos Três Apoios — chão, parede e cadeira</footer>
 
+<button class="cookie-settings" type="button" id="cookie-settings">Preferências de cookies publicitários</button>
+<section class="cookie-panel" id="cookie-panel" aria-labelledby="cookie-title" hidden>
+  <h2 id="cookie-title">Cookies publicitários</h2>
+  <p>Com a sua autorização, utilizamos o Pixel da Meta e o LowTrack para medir visitas, interações com os anúncios e atribuir compras às campanhas. A recusa não impede o acesso ao questionário nem ao programa. Pode alterar a sua escolha a qualquer momento no rodapé.</p>
+  <div class="cookie-actions">
+    <button class="cta secondary" type="button" id="cookie-reject">Recusar</button>
+    <button class="cta" type="button" id="cookie-accept">Aceitar</button>
+  </div>
+</section>
+
 <script>
 (function(){
   "use strict";
+
+  // Meta Pixel — ativado exclusivamente após consentimento publicitário.
+  var PIXEL_ID = "1070628379390299";
+  var CONSENT_KEY = "ef_ads_consent_v2"; // Nova escolha: inclui Meta e LowTrack.
+  var consent = null, pixelStarted = false, pageTracked = false;
+  var tracked = Object.create(null);
+  var cookiePanel = document.getElementById("cookie-panel");
+  try { consent = localStorage.getItem(CONSENT_KEY); } catch(e) {}
+  function initPixel(){
+    if (!pixelStarted){
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+      window.fbq('consent','grant');
+      window.fbq('set','autoConfig',false,PIXEL_ID);
+      window.fbq('init',PIXEL_ID);
+      pixelStarted = true;
+    } else { window.fbq('consent','grant'); }
+    if (!pageTracked){window.fbq('track','PageView');pageTracked = true;}
+  }
+  // LowTrack — código fornecido, carregado apenas com consentimento.
+  var lowtrackStarted = false;
+  function initLowTrack(){
+    if (consent !== 'granted' || lowtrackStarted) return;
+    lowtrackStarted = true;
+    window.pixelId = "lt_px_bd3e3f7ac843";
+    var a = document.createElement("script");
+    a.setAttribute("async", "");
+    a.setAttribute("defer", "");
+    a.setAttribute("src", "https://lowtrack.com.br/pixel.js");
+    a.onerror = function(){ lowtrackStarted = false; a.remove(); };
+    document.head.appendChild(a);
+  }
+  function trackMilestone(name){
+    // Nunca enviar respostas, idade, dores, objetivos ou dados pessoais do quiz.
+    if (consent !== 'granted' || !pixelStarted || tracked[name]) return;
+    tracked[name] = true;
+    window.fbq('trackCustom',name);
+  }
+  function setConsent(value){
+    consent = value;
+    try { localStorage.setItem(CONSENT_KEY,value); } catch(e) {}
+    cookiePanel.hidden = true;
+    if (value === 'granted'){ initPixel(); initLowTrack(); }
+    else if (pixelStarted){
+      window.fbq('consent','revoke');
+      // Remover cookies próprios de publicidade, quando acessíveis neste domínio.
+      ['_fbp','_fbc'].forEach(function(name){
+        document.cookie = name+'=; Max-Age=0; path=/';
+        var parts = location.hostname.split('.');
+        for(var i=0;i<parts.length-1;i++) document.cookie=name+'=; Max-Age=0; path=/; domain='+parts.slice(i).join('.');
+      });
+    }
+    // Recarregar após revogação para descarregar o script externo LowTrack.
+    if (value === 'denied' && lowtrackStarted) window.location.reload();
+  }
+  document.getElementById('cookie-settings').addEventListener('click',function(){cookiePanel.hidden=false;});
+  document.getElementById('cookie-accept').addEventListener('click',function(){setConsent('granted');});
+  document.getElementById('cookie-reject').addEventListener('click',function(){setConsent('denied');});
+  if (consent === 'granted') { initPixel(); initLowTrack(); }
+  else if (consent !== 'denied') cookiePanel.hidden = false;
+
 
   var QUESTIONS = [
     {
@@ -473,6 +553,7 @@
   }
 
   function runAnalysing(){
+    trackMilestone("QuizComplete");
     show("analysing");
     [1,2,3,4].forEach(function(i){
       document.getElementById("chk-"+i).classList.remove("done");
@@ -485,6 +566,7 @@
 
 
   document.getElementById("btn-start").addEventListener("click", function(){
+    trackMilestone("QuizStart");
     state.step = 0;
     renderQuestion();
     show("quiz");
@@ -534,6 +616,7 @@
       if (player.getCurrentTime() >= PITCH_SECONDS){
         offerUnlocked = true;
         offer.hidden = false;
+        trackMilestone("OfferView");
         clearInterval(pitchTimer); pitchTimer = null;
       }
     } catch(e) {}
@@ -569,7 +652,7 @@
           },
           onStateChange:function(event){
             if (session !== vslSession) return;
-            if (event.data === YT.PlayerState.PLAYING){ playButton.hidden = true; videoError.hidden = true; }
+            if (event.data === YT.PlayerState.PLAYING){ playButton.hidden = true; videoError.hidden = true; trackMilestone("VSLPlay"); }
             checkPitch();
           },
           onAutoplayBlocked:function(){ if (session === vslSession) playButton.hidden = false; },
@@ -604,6 +687,15 @@
     try {
       var url = new URL(CHECKOUT_URL);
       if (url.protocol !== "https:") throw new Error("URL inválido");
+      // Encaminhar apenas parâmetros de atribuição, nunca respostas do quiz.
+      if (consent === 'granted') {
+        var incoming = new URLSearchParams(window.location.search);
+        ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id','fbclid','src','sck'].forEach(function(key){
+          var val = incoming.get(key);
+          if (val && !url.searchParams.has(key)) url.searchParams.set(key,val);
+        });
+      }
+      trackMilestone("CheckoutClick");
       window.location.assign(url.href);
     } catch(e) { checkoutNote.hidden = false; }
   });
