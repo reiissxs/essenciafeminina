@@ -1,0 +1,9 @@
+ESSÊNCIA FEMININA — QUIZ + VSL
+
+Extraia os ficheiros para a mesma pasta e abra index.html no navegador.
+O vídeo vsl.mp4 é o MP4 original de 1080p, sem recortes nem alterações.
+A oferta aparece quando a posição de reprodução atingir 04:25 (265 segundos).
+Para activar o checkout: abra index.html num editor e procure var CHECKOUT_URL = "";
+Cole o endereço HTTPS oficial da Hotmart entre as aspas.
+Para publicar, hospede index.html e vsl.mp4 na mesma pasta pública ou altere VSL_URL para um URL de vídeo válido.
+O MP4 original tem cerca de 276 MiB: para publicação via GitHub, use alojamento de vídeo separado ou uma cópia optimizada.
